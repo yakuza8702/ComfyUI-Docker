@@ -19,8 +19,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/hostedtoolcache /usr/local/share/chromium /usr/local/lib/node_modules
+          df -h
       - name: Bake GPU images (core + sm86 complete)
         env:
           PUBLISH_LATEST: "true"
           PUBLISH_CACHE: "false"
-        run: docker buildx bake core-cuda complete-cuda-sm86
+        run: docker buildx bake --max-parallel 1 core-cuda complete-cuda-sm86
