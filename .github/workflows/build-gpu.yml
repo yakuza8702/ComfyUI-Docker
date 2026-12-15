@@ -1,0 +1,26 @@
+name: build-gpu
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Bake GPU images (core + sm86 complete)
+        env:
+          PUBLISH_LATEST: "true"
+          PUBLISH_CACHE: "false"
+        run: docker buildx bake core-cuda complete-cuda-sm86

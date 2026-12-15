@@ -1,0 +1,68 @@
+# Provides common dependencies and pre-built wheels for consistent builds
+
+# Additional dependencies
+accelerate>=1.10
+onnxruntime-gpu>=1.22
+diffusers>=0.34
+huggingface-hub>=0.19
+transformers>=4.30
+peft
+typing_extensions
+
+# Custom node optimizations - frequently used dependencies baked in for faster startup
+opencv-python-headless>=4.12
+scipy>=1.16
+matplotlib>=3.10
+spandrel
+sentencepiece
+lark
+ftfy
+protobuf>=3.20.2,<6.0.0
+
+# PuLID / IPAdapter
+facexlib>=0.3
+insightface>=0.7
+
+# ComfyUI Impact Pack + Subpack dependencies
+piexif>=1.1
+ultralytics>=8.3
+segment-anything>=1.0
+dill>=0.3
+# SAM2 from facebookresearch — pinned to the commit Manager installed in
+# production (2026-05-26). Unpin only after testing a newer revision.
+git+https://github.com/facebookresearch/sam2@2b90b9f5ceec907a1c18123530e92e794ad901a4
+
+# ComfyUI Inspire Pack dependencies
+webcolors>=24.0
+
+# ComfyUI-Lora-Manager dependencies (node is runtime-installed onto the
+# custom_nodes volume, so its imports must already exist in the venv —
+# a missing module here crash-loops ComfyUI at startup)
+natsort>=8.4
+olefile>=0.47
+toml>=0.10
+GitPython>=3.1
+aiosqlite>=0.20
+beautifulsoup4>=4.12
+platformdirs>=4.0
+
+# RMBG and AILab Segmentation
+timm>=1.0
+groundingdino-py>=0.4.0
+
+# HiDiffusion
+# hidiffusion>=0.1.10 # Can't find how to use this or a node that supports it.
+
+# Core acceleration libraries (pre-built wheels)
+# triton>=3.4
+
+# ComfyUI ships its maintained Comfy Kitchen attention backend and CUDA graph
+# support. Architecture-specific SageAttention wheels are installed by the
+# complete-cuda-sm* bake targets rather than this shared requirements file.
+
+PyYAML
+
+# @todo Review all the major custom nodes on the list we'd want to support. 
+# Break down all shared deps and focus on the most common. 
+# In addition consider use cases that are complex to setup such as ipadapter
+# insightface is old is there a way to get a newer build?

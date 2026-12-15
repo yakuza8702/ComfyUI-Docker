@@ -1,0 +1,203 @@
+FROM runtime AS builder
+
+# Set shell to bash with pipefail for safety
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# Unified app root
+WORKDIR /app
+
+# Setup Python virtual environment
+# umask 022 ensures files are created with 755/644 permissions (World Readable)
+ENV VENV_PATH=/app/.venv
+ENV XDG_CACHE_HOME=/app/.cache
+ENV PATH="$VENV_PATH/bin:$PATH"
+
+# Create venv and install dependencies with correct permissions from the start
+RUN umask 022 && \
+  python3 -m venv $VENV_PATH && \
+  pip install --no-cache-dir --upgrade pip wheel setuptools
+
+# Install ComfyUI
+# We clone into a temporary directory and move to /app/ComfyUI to prevent
+# permission issues if we were to mount /app entirely in dev modes
+ARG RUNTIME=cuda
+# No default: docker-bake.hcl is the only source of the pin. A build that skips
+# bake fails here rather than quietly shipping a stale ComfyUI.
+ARG COMFYUI_VERSION
+RUN test -n "$COMFYUI_VERSION" || { echo "COMFYUI_VERSION is required; build with docker buildx bake" >&2; exit 1; }
+
+# CUDA wheel index for the torch family (torch / torchaudio / torchvision).
+# Defaults to the current stable NVIDIA channel. CPU, ROCm, and XPU targets
+# override this through docker-bake.hcl.
+ARG TORCH_INDEX=cu130
+
+# COMFYUI_VERSION is a TAG, A BRANCH, OR A COMMIT SHA. `--branch` accepts the
+# first two and silently cannot express the third, which is where day-zero model
+# support lives: ComfyUI merges it to master and tags a release up to a week
+# later (Qwen-Image-2.1 landed in 6bfaacc6 on 2026-09-19, after v0.36.0 was
+# cut). A channel that can only name tags cannot follow upstream at all.
+#
+# So: fetch the ref explicitly. Still --depth 1, still one round trip, and a
+# commit is the most reproducible pin available -- a nightly built this way can
+# be rebuilt byte-for-byte later, which "clone master" cannot.
+RUN --mount=type=cache,target=/app/.cache/pip \
+  umask 022 && \
+  git init --quiet /app/ComfyUI && \
+  git -C /app/ComfyUI remote add origin https://github.com/Comfy-Org/ComfyUI.git && \
+  git -C /app/ComfyUI fetch --depth 1 --quiet origin "$COMFYUI_VERSION" && \
+  git -C /app/ComfyUI checkout --quiet FETCH_HEAD && \
+  # Install torch family from the wheel index ONLY (not --extra-index-url).
+  # --extra-index-url is additive, so pip picks the highest version across
+  # PyPI + the index. When PyPI ships a newer torch than the cu* index
+  # (which happens regularly), pip picks the PyPI build, leaving torch and
+  # torchaudio compiled against different CUDA versions. Using --index-url
+  # replaces PyPI for this command, so resolution is constrained to the
+  # specified index and the accelerator ABI stays consistent across the set.
+  pip install --index-url https://download.pytorch.org/whl/${TORCH_INDEX} \
+    torch torchaudio torchvision && \
+  # Install the rest of ComfyUI's requirements normally. torch, torchaudio,
+  # and torchvision are already installed; pip will see them satisfied and
+  # skip re-resolution.
+  pip install -r /app/ComfyUI/requirements.txt && \
+  pip install -r /app/ComfyUI/manager_requirements.txt
+
+# ==================================================================
+# Final Stage
+# ==================================================================
+FROM runtime AS core
+
+ARG COMFYUI_VERSION
+ARG RUNTIME=cuda
+
+LABEL org.opencontainers.image.source="https://github.com/Comfy-Org/ComfyUI" \
+      org.opencontainers.image.version="$COMFYUI_VERSION"
+
+# Set shell to bash with pipefail for safety (not inherited across FROM)
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# Remove default ubuntu user (UID 1000) if it exists to prevent conflict
+# https://askubuntu.com/questions/1513927/
+RUN touch /var/mail/ubuntu && \
+  chown ubuntu /var/mail/ubuntu && \
+  userdel -r ubuntu
+
+# Create non-root app user at build time
+ARG APP_UID=1000
+ARG APP_GID=1000
+RUN groupadd -g $APP_GID comfy && \
+  useradd -u $APP_UID -g $APP_GID -d /app -s /bin/bash -M comfy && \
+  mkdir -p /app
+
+# Copy the pre-built environment from builder, owned by comfy
+COPY --from=builder --chown=comfy:comfy /app /app
+
+WORKDIR /app/ComfyUI
+
+# Setup Environment
+ENV VENV_PATH=/app/.venv
+# The node venv startup.sh makes on the user volume (#115) comes first, so a
+# `docker exec` session's python, pip and cm-cli install into it. Until it
+# exists, the entry finds nothing.
+ENV PATH="/app/user/__node_venv/bin:$VENV_PATH/bin:$PATH"
+ENV PYTHONPATH="/app/ComfyUI"
+ENV HOME=/app
+ENV XDG_CACHE_HOME=/app/.cache
+
+# Suppress .pyc writes — avoids silent permission failures when running
+# as an arbitrary UID that can't write to source directories
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV COMFYUI_VERSION=$COMFYUI_VERSION
+ENV COMFY_RUNTIME=$RUNTIME
+
+# Copy startup scripts. The entrypoint is installed root-owned in
+# /usr/local/bin; startup.sh stays in the app root.
+COPY --chown=comfy:comfy startup.sh /app/
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+
+# Make scripts executable (fast/cheap operation on single files)
+RUN chmod +x /app/startup.sh && chmod 0755 /usr/local/bin/entrypoint.sh
+
+# Make directories writable by any user for arbitrary UID support
+# (Docker Compose PUID/PGID, K8s securityContext.runAsUser, OpenShift, etc.)
+#
+# Detect the Python version dynamically to avoid hardcoding python3.12
+# Writable targets:
+#   - site-packages directories: pip/uv can add, replace, and remove packages
+#     without copying every static workflow-template asset into this layer
+#   - venv/bin: pip-installed packages create entry point scripts here
+#   - .cache: uv/pip cache operations
+#   - ComfyUI data dirs: ComfyUI creates these at startup if missing
+#   - /app/ComfyUI/custom_nodes is a symlink to the /app/custom_nodes volume:
+#     comfy-cli installs into <workspace>/custom_nodes, and ComfyUI loads from
+#     /app/custom_nodes under --base-directory /app (#126)
+#   - /etc/passwd, /etc/group: entrypoint injects entries for arbitrary UIDs
+#     so getpwuid(), getgrgid(), getpass.getuser(), expanduser("~") all work
+RUN PYTHON_VERSION=$(python3 -c "import sys; print(f'python{sys.version_info.major}.{sys.version_info.minor}')") && \
+  find /app/.venv/lib/${PYTHON_VERSION}/site-packages -type d -exec chmod a+w {} + && \
+  chmod a+w /app/.venv/lib/${PYTHON_VERSION} && \
+  chmod a+w /app/.venv/bin && \
+  mkdir -p \
+    /app/.cache \
+    /app/models \
+    /app/custom_nodes \
+    /app/datasets \
+    /app/input \
+    /app/output \
+    /app/temp \
+    /app/user && \
+  chmod -R a+w /app/.cache && \
+  chmod a+rwx \
+    /app/models \
+    /app/custom_nodes \
+    /app/datasets \
+    /app/input \
+    /app/output \
+    /app/temp \
+    /app/user && \
+  rm -rf /app/ComfyUI/custom_nodes && \
+  ln -s /app/custom_nodes /app/ComfyUI/custom_nodes && \
+  chmod a+w /app /app/ComfyUI && \
+  chmod a+w /etc/passwd /etc/group
+
+# Defense in depth: drop setuid/setgid bits, which nothing in the image needs.
+# gosu runs as root and only lowers privileges. Keep this after every package
+# install, including any added in a later stage.
+RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
+
+# Environment variables
+ARG CLI_ARGS=""
+ARG COMFY_PORT=8188
+ENV CLI_ARGS=$CLI_ARGS
+ENV COMFY_PORT=$COMFY_PORT
+
+EXPOSE $COMFY_PORT
+
+# No setuid/setgid files may remain; this fails the build if a later change
+# brings one back. (Not a pipe into grep -q: under pipefail, find can take
+# SIGPIPE and the negation would then pass.)
+RUN found="$(find / -xdev -perm /6000 -type f)" && \
+  if [ -n "$found" ]; then echo "setuid/setgid files present:" >&2; echo "$found" >&2; exit 1; fi
+
+# Likewise, no regular file may carry file capabilities (a security.capability
+# xattr). Walks / on the root filesystem only, like find -xdev.
+RUN python3 -c "$(printf '%s\n' \
+  'import os, stat, sys' \
+  'dev, bad = os.lstat("/").st_dev, []' \
+  'for root, dirs, files in os.walk("/"):' \
+  '    dirs[:] = [d for d in dirs if os.lstat(os.path.join(root, d)).st_dev == dev]' \
+  '    for name in files:' \
+  '        path = os.path.join(root, name)' \
+  '        try:' \
+  '            if stat.S_ISREG(os.lstat(path).st_mode) and os.getxattr(path, "security.capability", follow_symlinks=False):' \
+  '                bad.append(path)' \
+  '        except OSError:' \
+  '            pass' \
+  'if bad:' \
+  '    print("files with capabilities present:", *bad, sep="\n", file=sys.stderr)' \
+  '    sys.exit(1)')"
+
+# Entrypoint runs as root by default for Docker Compose PUID/PGID support.
+# K8s users override with securityContext.runAsUser — the entrypoint detects
+# non-root and skips gosu, executing directly as the assigned UID.
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["/app/startup.sh"]

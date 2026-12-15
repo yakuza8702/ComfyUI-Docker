@@ -1,0 +1,13 @@
+# The context is services/ (the uv workspace root). Send only what the image
+# installs: the workspace files and the two Python members' sources.
+*
+!pyproject.toml
+!uv.lock
+!comfyctl/pyproject.toml
+!comfyctl/README.md
+!comfyctl/comfyctl/
+!comfyrelay/pyproject.toml
+!comfyrelay/README.md
+!comfyrelay/comfyrelay/
+**/__pycache__
+**/*.pyc
