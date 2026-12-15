@@ -70,7 +70,7 @@ jobs:
       examples: ${{ steps.filter.outputs.examples }}
       release_requirements: ${{ steps.filter.outputs.release_requirements }}
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
     # Pinned to an exact semver tag, like every other action here -- a version
@@ -157,7 +157,7 @@ jobs:
       registry_url: ${{ steps.classify.outputs.registry_url }}
       commit_sha: ${{ steps.classify.outputs.commit_sha }}
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -165,7 +165,7 @@ jobs:
     # than only in validate-models because every publishing job needs this one:
     # the release job tolerates a SKIPPED publish-comfyctl, which is what a failed
     # validate-models produces.
-    - uses: astral-sh/setup-uv@v10.3.0
+    - uses: astral-sh/setup-uv@v10.4.2
     - name: services/uv.lock is current
       run: uv lock --check --directory services
 
@@ -346,7 +346,7 @@ jobs:
     name: workflows lint clean
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
     # By digest, the tag beside it for reading (#121); Dependabot cannot see an
@@ -371,7 +371,7 @@ jobs:
   validate-examples:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
     
@@ -432,7 +432,7 @@ jobs:
   test-bake-targets:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -474,7 +474,7 @@ jobs:
     permissions:
       contents: read
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -506,7 +506,7 @@ jobs:
   validate-models:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -516,7 +516,7 @@ jobs:
     # a shielded task's exception even after the relay had retrieved it
     # (python/cpython gh-156321), and failed two cancel tests.
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.3.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: true
         python-version: "3.13"
@@ -557,12 +557,12 @@ jobs:
         uv run --locked comfyctl fetch check ../comfy.yaml ../locks/preview.yaml --profile preview
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Build the comfyctl image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: comfyctl
@@ -596,17 +596,17 @@ jobs:
     runs-on: ubuntu-latest
     needs: validate-models
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Build the comfyctl image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: comfyctl
@@ -688,11 +688,11 @@ jobs:
     permissions:
       contents: read
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
-    - uses: astral-sh/setup-uv@v10.3.0
+    - uses: astral-sh/setup-uv@v10.4.2
       with:
         version: ${{ env.RELEASE_UV_VERSION }}
 
@@ -726,19 +726,19 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     # No free-disk-space or prune step: this image is ~48 MB, not a CUDA stack.
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
@@ -746,7 +746,7 @@ jobs:
 
     - name: Build and push
       id: build
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: comfyctl
@@ -804,7 +804,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
     
@@ -826,13 +826,13 @@ jobs:
         echo "✅ Docker system cleaned"
         
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
   
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
@@ -848,7 +848,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
 
     - name: Build CUDA images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cuda
@@ -892,7 +892,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -914,20 +914,20 @@ jobs:
         echo "✅ Docker system cleaned"
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build architecture-specific CUDA images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cuda-arch
@@ -987,24 +987,24 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build the mcp image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: mcp
@@ -1042,7 +1042,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
     
@@ -1064,20 +1064,20 @@ jobs:
         echo "✅ Docker system cleaned"
         
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
   
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build CPU images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cpu
@@ -1118,7 +1118,7 @@ jobs:
     needs: [context, test-bake-targets]
     if: needs.context.outputs.run_smoke == 'true' && !startsWith(github.ref, 'refs/tags/v')
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -1150,7 +1150,7 @@ jobs:
     needs: [context, test-bake-targets]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -1181,18 +1181,18 @@ jobs:
     permissions:
       contents: read
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     # Never pushed: `push: false`, and `ci` is not a label CI publishes.
     - name: Build the mcp image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: mcp
@@ -1236,7 +1236,7 @@ jobs:
     # CI publishes.
     - name: Build core-cpu at this commit's pin
       if: steps.comfyui.outputs.build == 'true'
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: core-cpu
@@ -1258,7 +1258,7 @@ jobs:
         tests/relay/run.sh --comfyui "${COMFYUI_IMAGE}" "${RELAY_IMAGE}"
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.3.0
+      uses: astral-sh/setup-uv@v10.4.2
 
     # On the runner, from the uv environment, as a contributor runs them: the
     # SIGTERM test starts `comfyctl relay serve` from it on a free loopback
@@ -1362,18 +1362,18 @@ jobs:
     permissions:
       contents: read
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     # Never pushed: `push: false`, and `ci` is not a label CI publishes.
     - name: Build the mcp-convert image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: mcp-convert
@@ -1408,7 +1408,7 @@ jobs:
 
     - name: Build core-cpu at this commit's pin
       if: steps.comfyui.outputs.build == 'true'
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: core-cpu
@@ -1430,7 +1430,7 @@ jobs:
         tests/relay/run.sh --comfyui "${COMFYUI_IMAGE}" "${RELAY_IMAGE}"
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.3.0
+      uses: astral-sh/setup-uv@v10.4.2
 
     # The Chromium build the pinned Playwright names, as the image has it, and
     # checked the same way: its revision and the hash over its files, both read
@@ -1539,24 +1539,24 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build the mcp-convert image
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: mcp-convert
@@ -1598,7 +1598,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -1620,19 +1620,19 @@ jobs:
         echo "✅ Docker system cleaned"
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build ${{ matrix.target }} images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: ${{ matrix.target }}
@@ -1699,7 +1699,7 @@ jobs:
       REGISTRY_URL: ${{ needs.context.outputs.registry_url }}
       COMFYUI_VERSION: ${{ needs.context.outputs.comfyui_version }}
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -1751,7 +1751,7 @@ jobs:
 
     # The uv the release-requirements job tests on every PR that touches the
     # file, so the tag writes it with the same uv.
-    - uses: astral-sh/setup-uv@v10.3.0
+    - uses: astral-sh/setup-uv@v10.4.2
       with:
         version: ${{ env.RELEASE_UV_VERSION }}
 
@@ -1815,7 +1815,7 @@ jobs:
     # -- the image line: the digests, which are what consumers actually pin ----
 
     - name: Log in to GHCR
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ghcr.io
         username: ${{ github.actor }}
