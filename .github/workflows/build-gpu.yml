@@ -28,8 +28,9 @@ jobs:
           PUBLISH_LATEST: "true"
           PUBLISH_CACHE: "false"
         run: |
-          set -o pipefail
-          docker buildx bake --jobs=fail-fast,parallel=1 --progress=plain core-cuda complete-cuda-sm86 2>&1 | tee bake.log
+          set -eo pipefail
+          docker buildx bake --push --progress=plain core-cuda 2>&1 | tee bake.log
+          docker buildx bake --push --progress=plain complete-cuda-sm86 2>&1 | tee -a bake.log
       - name: Upload bake log
         if: always()
         uses: actions/upload-artifact@v4
