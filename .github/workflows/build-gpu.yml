@@ -36,3 +36,6 @@ jobs:
         with:
           name: bake-log
           path: bake.log
+      - name: Show bake tail on failure
+        if: failure()
+        run: echo "::error::BAKEFAIL $(tail -c 1500 bake.log | tr '\n' ' ')"
