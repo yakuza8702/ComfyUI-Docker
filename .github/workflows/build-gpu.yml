@@ -27,4 +27,12 @@ jobs:
         env:
           PUBLISH_LATEST: "true"
           PUBLISH_CACHE: "false"
-        run: docker buildx bake --max-parallel 1 core-cuda complete-cuda-sm86
+        run: |
+          set -o pipefail
+          docker buildx bake --max-parallel 1 --progress=plain core-cuda complete-cuda-sm86 2>&1 | tee bake.log
+      - name: Upload bake log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bake-log
+          path: bake.log
