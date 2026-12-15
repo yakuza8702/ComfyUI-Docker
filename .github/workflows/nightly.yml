@@ -59,7 +59,7 @@ jobs:
       repository_lower: ${{ steps.meta.outputs.repository_lower }}
       weekly: ${{ steps.meta.outputs.weekly }}
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -119,7 +119,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -135,20 +135,20 @@ jobs:
         swap-storage: true
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build CUDA images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cuda
@@ -185,7 +185,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -201,20 +201,20 @@ jobs:
         swap-storage: true
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build architecture-specific CUDA images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cuda-arch
@@ -252,7 +252,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -268,20 +268,20 @@ jobs:
         swap-storage: true
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build CPU images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: cpu
@@ -322,7 +322,7 @@ jobs:
     env:
       REGISTRY: ghcr.io
     steps:
-    - uses: actions/checkout@v7.0.1
+    - uses: actions/checkout@v7
       with:
         persist-credentials: false
 
@@ -338,20 +338,20 @@ jobs:
         swap-storage: true
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4.4.1
+      uses: docker/setup-buildx-action@v4
       with:
         driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
         buildkitd-flags: --debug
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v4.6.0
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Build ${{ matrix.target }} images
-      uses: docker/bake-action@v7.4.0
+      uses: docker/bake-action@v7.5.0
       with:
         files: docker-bake.hcl
         targets: ${{ matrix.target }}
